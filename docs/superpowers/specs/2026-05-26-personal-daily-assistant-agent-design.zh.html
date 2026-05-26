@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人日常助手 Agent 设计规格</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f7f4;
+      --panel: #ffffff;
+      --ink: #202124;
+      --muted: #646a73;
+      --line: #d9ddd7;
+      --accent: #166a5c;
+      --accent-soft: #e6f2ef;
+      --code-bg: #202124;
+      --code-ink: #f5f5f0;
+      --warn-bg: #fff4dc;
+      --warn-line: #e6b85c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.72;
+    }
+
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 48px 24px 72px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      max-width: 760px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.08rem;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      padding: 4px 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    nav {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin: 0 0 32px;
+    }
+
+    nav h2 {
+      margin-top: 0;
+      font-size: 1rem;
+    }
+
+    nav ol {
+      margin: 0;
+      padding-left: 22px;
+      columns: 2;
+    }
+
+    nav li {
+      break-inside: avoid;
+      margin: 4px 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    section {
+      margin: 34px 0;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.62rem;
+      line-height: 1.28;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 26px 0 10px;
+      font-size: 1.16rem;
+      line-height: 1.35;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 10px 0;
+    }
+
+    ul,
+    ol {
+      margin-top: 8px;
+      padding-left: 24px;
+    }
+
+    li {
+      margin: 4px 0;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", monospace;
+      font-size: 0.94em;
+    }
+
+    pre {
+      overflow-x: auto;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: 8px;
+      padding: 16px;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin: 16px 0;
+    }
+
+    .note {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+
+    .warning {
+      background: var(--warn-bg);
+      border-left: 4px solid var(--warn-line);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .card h3 {
+      margin-top: 0;
+    }
+
+    .flow {
+      display: grid;
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .flow-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .node {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 38px;
+    }
+
+    .arrow {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef0ec;
+      font-weight: 650;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 28px 16px 48px;
+      }
+
+      nav ol {
+        columns: 1;
+      }
+
+      .flow-row {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .arrow {
+        transform: rotate(90deg);
+        width: 16px;
+        margin-left: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>个人日常助手 Agent 设计规格</h1>
+      <p class="subtitle">
+        一个面向个人使用的「Agent OS」：用聊天入口快速捕获想法，用网页面板管理任务、提醒、记忆和工具执行记录。MVP 聚焦任务闭环和轻量执行闭环。
+      </p>
+      <div class="meta">
+        <span class="pill">版本：MVP 设计</span>
+        <span class="pill">日期：2026-05-26</span>
+        <span class="pill">后端：Python / FastAPI</span>
+        <span class="pill">工作流：LangGraph-compatible 自写状态机</span>
+      </div>
+    </header>
+
+    <nav aria-label="目录">
+      <h2>目录</h2>
+      <ol>
+        <li><a href="#summary">摘要</a></li>
+        <li><a href="#boundary">产品边界</a></li>
+        <li><a href="#experience">目标体验</a></li>
+        <li><a href="#architecture">系统架构</a></li>
+        <li><a href="#stack">技术栈</a></li>
+        <li><a href="#workflow-compat">LangGraph 兼容设计</a></li>
+        <li><a href="#data-model">核心数据模型</a></li>
+        <li><a href="#agent-workflow">Agent 工作流</a></li>
+        <li><a href="#confirmation">确认机制</a></li>
+        <li><a href="#tools">工具运行时</a></li>
+        <li><a href="#dashboard">网页面板</a></li>
+        <li><a href="#scheduler">调度器</a></li>
+        <li><a href="#milestones">MVP 里程碑</a></li>
+        <li><a href="#success">成功标准</a></li>
+        <li><a href="#risks">风险和缓解</a></li>
+      </ol>
+    </nav>
+
+    <section id="summary">
+      <h2>1. 摘要</h2>
+      <p>
+        目标是构建一个只服务个人的日常助手系统。它有一个共享后端，并提供多个入口：聊天入口用于快速输入和捕获，网页面板用于查看、修改、复盘和控制。
+      </p>
+      <p>
+        第一版可交付版本先包含网页面板内的聊天入口；等任务闭环稳定后，再增加 Telegram、微信、飞书等外部聊天适配器。
+      </p>
+      <div class="panel">
+        <h3>MVP 重点</h3>
+        <ul>
+          <li>理解自然语言请求。</li>
+          <li>缺少关键信息时主动追问。</li>
+          <li>把请求转换成目标、任务、提醒或草稿。</li>
+          <li>批量创建任务或执行外部动作前要求确认。</li>
+          <li>用结构化数据记录任务状态、提醒和工具调用。</li>
+        </ul>
+      </div>
+      <p>
+        这是单用户产品。团队协作、多租户权限、插件市场和高风险全自动执行都不属于 MVP 范围。
+      </p>
+    </section>
+
+    <section id="boundary">
+      <h2>2. 产品边界</h2>
+      <p>
+        助手应该像一个可靠的个人事务中枢，而不是完全自主对外行动的代理人。第一版要优先建立信任和可控性。
+      </p>
+      <div class="grid">
+        <div class="card">
+          <h3>范围内</h3>
+          <ul>
+            <li>用自然语言创建目标、任务和提醒。</li>
+            <li>把目标拆解成可执行任务。</li>
+            <li>对缺失的截止时间、约束或执行细节进行追问。</li>
+            <li>生成每日总结和推进建议。</li>
+            <li>轻量网页搜索。</li>
+            <li>生成文档、消息或清单草稿。</li>
+            <li>通过网页面板查看和手动编辑任务。</li>
+            <li>保存结构化个人偏好和规则。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>暂不做</h3>
+          <ul>
+            <li>多用户或团队协作。</li>
+            <li>自动付款、自动提交表单或不可逆外部操作。</li>
+            <li>未经确认自动发送消息或邮件。</li>
+            <li>复杂个人知识库和向量记忆。</li>
+            <li>大型插件市场。</li>
+            <li>完整移动 App。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note">
+        <strong>默认原则：</strong>低风险内部动作可以直接保存；批量创建任务需要计划确认；外部或敏感动作必须显式确认后才能执行。
+      </div>
+    </section>
+
+    <section id="experience">
+      <h2>3. 目标体验</h2>
+      <p>用户可以输入类似请求：</p>
+      <pre><code>帮我周五前搞定签证材料</code></pre>
+      <p>助手应该：</p>
+      <ol>
+        <li>识别目标、截止时间和可能缺失的信息。</li>
+        <li>生成任务计划草案。</li>
+        <li>在创建多个任务和提醒前请求用户确认。</li>
+        <li>保存确认后的目标、任务和提醒。</li>
+        <li>在网页面板中展示这些状态。</li>
+        <li>在合适时间提醒用户。</li>
+        <li>在目标完成或取消前，将其纳入每日总结。</li>
+      </ol>
+    </section>
+
+    <section id="architecture">
+      <h2>4. 系统架构</h2>
+      <p>采用一个 Python 后端承载多个入口，所有入口共享同一套任务、记忆、工具和调度状态。</p>
+      <div class="flow" aria-label="系统架构流程">
+        <div class="flow-row">
+          <span class="node">聊天入口<br>后续接 Telegram / 微信 / 飞书</span>
+          <span class="arrow">→</span>
+          <span class="node">FastAPI 后端</span>
+          <span class="arrow">→</span>
+          <span class="node">Agent Workflow<br>意图 / 抽取 / 追问 / 规划 / 确认</span>
+        </div>
+        <div class="flow-row">
+          <span class="node">网页面板</span>
+          <span class="arrow">→</span>
+          <span class="node">FastAPI 后端</span>
+          <span class="arrow">→</span>
+          <span class="node">Task Store / Memory Store / Tool Runtime</span>
+        </div>
+        <div class="flow-row">
+          <span class="node">APScheduler<br>提醒 / 每日总结</span>
+          <span class="arrow">→</span>
+          <span class="node">FastAPI 后端</span>
+          <span class="arrow">→</span>
+          <span class="node">Postgres<br>开发期可用 SQLite</span>
+        </div>
+      </div>
+
+      <h3>核心组件</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>模块</th>
+            <th>职责</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>api</code></td><td>HTTP 接口，以及后续 WebSocket 接口。</td></tr>
+          <tr><td><code>agent</code></td><td>工作流状态、节点、路由和 prompt 编排。</td></tr>
+          <tr><td><code>tasks</code></td><td>目标、任务、提醒相关业务逻辑。</td></tr>
+          <tr><td><code>memory</code></td><td>结构化个人偏好和规则。</td></tr>
+          <tr><td><code>tools</code></td><td>搜索、草稿生成、日历或提醒集成。</td></tr>
+          <tr><td><code>scheduler</code></td><td>提醒、每日总结和周期任务。</td></tr>
+          <tr><td><code>db</code></td><td>模型、数据库会话和迁移。</td></tr>
+          <tr><td><code>llm</code></td><td>LLM 客户端封装和 prompt 模板。</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="stack">
+      <h2>5. 技术栈</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>层级</th>
+            <th>选择</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>前端</td><td>Next.js + React + Tailwind + shadcn/ui</td></tr>
+          <tr><td>后端</td><td>FastAPI</td></tr>
+          <tr><td>ORM 和模型</td><td>SQLModel</td></tr>
+          <tr><td>数据库</td><td>开发期 SQLite，部署期 Postgres</td></tr>
+          <tr><td>调度</td><td>APScheduler</td></tr>
+          <tr><td>队列</td><td>MVP 暂不引入；后台任务变多后再加 Redis + RQ 或 Celery</td></tr>
+          <tr><td>Agent 工作流</td><td>自写轻量状态机</td></tr>
+          <tr><td>未来工作流选项</td><td>LangGraph</td></tr>
+          <tr><td>LLM 层</td><td>OpenAI API，通过内部 service 封装</td></tr>
+          <tr><td>部署</td><td>Docker Compose 本地和 VPS 部署；后续可用 Fly.io、Render 等</td></tr>
+        </tbody>
+      </table>
+      <div class="note">
+        MVP 不直接依赖 LangGraph，但工作流从第一天开始就按 LangGraph-compatible 的方式设计。
+      </div>
+      <div class="note">
+        <strong>前后端边界：</strong>Next.js 负责页面、路由、UI 组件、客户端状态和网页内聊天界面；FastAPI 负责 Agent 工作流、任务、记忆、调度、工具、数据库写入和所有业务规则。不要在 Next.js API Routes 中复制业务逻辑。
+      </div>
+    </section>
+
+    <section id="workflow-compat">
+      <h2>6. LangGraph 兼容工作流设计</h2>
+      <p>
+        不要写一个巨大的 <code>handle_message()</code>。工作流要被建模成明确的状态、节点和路由，这样以后迁移到 LangGraph 时不会推倒重来。
+      </p>
+      <h3>状态对象示例</h3>
+      <pre><code>class AgentState(BaseModel):
+    conversation_id: str
+    user_input: str
+    intent: str | None = None
+    extracted: dict = {}
+    missing_fields: list[str] = []
+    draft_plan: dict | None = None
+    pending_confirmation: bool = False
+    tool_calls: list[dict] = []</code></pre>
+
+      <h3>节点函数示例</h3>
+      <pre><code>async def classify_intent(state: AgentState) -> AgentState: ...
+async def extract_entities(state: AgentState) -> AgentState: ...
+async def check_missing_info(state: AgentState) -> AgentState: ...
+async def draft_plan(state: AgentState) -> AgentState: ...
+async def apply_confirmed_plan(state: AgentState) -> AgentState: ...</code></pre>
+
+      <h3>显式路由示例</h3>
+      <pre><code>def route_after_missing_info(state: AgentState) -> str:
+    if state.missing_fields:
+        return "ask_clarification"
+    return "draft_plan"</code></pre>
+
+      <h3>稳定接口</h3>
+      <pre><code>class AgentWorkflow(Protocol):
+    async def run(self, state: AgentState) -> AgentState: ...
+    async def resume(self, state: AgentState, event: UserEvent) -> AgentState: ...</code></pre>
+
+      <p>
+        第一版实现 <code>SimpleAgentWorkflow</code>。未来如果工作流复杂度明显上升，再实现 <code>LangGraphAgentWorkflow</code>。API 层只依赖 <code>AgentWorkflow</code>，不依赖具体工作流引擎。
+      </p>
+    </section>
+
+    <section id="data-model">
+      <h2>7. 核心数据模型</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Goal</h3>
+          <p>较大的用户目标，例如办签证、搬家、完成论文初稿。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>title</code></li>
+            <li><code>description</code></li>
+            <li><code>status</code>: active / paused / completed / cancelled</li>
+            <li><code>priority</code></li>
+            <li><code>deadline</code></li>
+            <li><code>created_at</code>, <code>updated_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Task</h3>
+          <p>可以执行的具体步骤。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>goal_id</code></li>
+            <li><code>title</code></li>
+            <li><code>description</code></li>
+            <li><code>status</code>: todo / doing / blocked / done / cancelled</li>
+            <li><code>priority</code></li>
+            <li><code>due_at</code></li>
+            <li><code>estimated_minutes</code></li>
+            <li><code>source</code>: chat / web / scheduler / tool</li>
+            <li><code>created_at</code>, <code>updated_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Reminder</h3>
+          <p>定时提醒，不一定等同于任务。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>task_id</code></li>
+            <li><code>goal_id</code></li>
+            <li><code>message</code></li>
+            <li><code>remind_at</code></li>
+            <li><code>channel</code>: chat / web / email</li>
+            <li><code>status</code>: pending / sent / dismissed</li>
+            <li><code>created_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Memory</h3>
+          <p>结构化个人记忆。MVP 用键值记录，不先上向量记忆。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>key</code></li>
+            <li><code>value</code></li>
+            <li><code>category</code>: preference / profile / rule / project</li>
+            <li><code>confidence</code></li>
+            <li><code>created_at</code>, <code>updated_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Conversation</h3>
+          <p>聊天或网页交互线程。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>channel</code></li>
+            <li><code>external_thread_id</code></li>
+            <li><code>status</code>: open / resolved</li>
+            <li><code>created_at</code>, <code>updated_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Message</h3>
+          <p>用户、助手、系统或工具消息。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>conversation_id</code></li>
+            <li><code>role</code>: user / assistant / system / tool</li>
+            <li><code>content</code></li>
+            <li><code>created_at</code></li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>ToolCall</h3>
+          <p>可审计的工具执行记录。</p>
+          <ul>
+            <li><code>id</code></li>
+            <li><code>conversation_id</code></li>
+            <li><code>tool_name</code></li>
+            <li><code>input</code></li>
+            <li><code>output_summary</code></li>
+            <li><code>status</code>: pending / success / failed / requires_confirmation</li>
+            <li><code>created_at</code></li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Memory 示例</h3>
+      <pre><code>timezone = "Asia/Shanghai"
+work_hours = "10:00-18:30"
+summary_style = "short_actionable"
+auto_execute_external_actions = false</code></pre>
+    </section>
+
+    <section id="agent-workflow">
+      <h2>8. Agent 工作流</h2>
+      <div class="flow">
+        <div class="flow-row">
+          <span class="node">ReceiveInput</span>
+          <span class="arrow">→</span>
+          <span class="node">ClassifyIntent</span>
+          <span class="arrow">→</span>
+          <span class="node">ExtractEntities</span>
+          <span class="arrow">→</span>
+          <span class="node">CheckMissingInfo</span>
+        </div>
+        <div class="flow-row">
+          <span class="node">信息不足：AskClarification</span>
+          <span class="arrow">↩</span>
+          <span class="node">ReceiveInput</span>
+        </div>
+        <div class="flow-row">
+          <span class="node">信息足够：DraftPlan</span>
+          <span class="arrow">→</span>
+          <span class="node">NeedConfirmation</span>
+          <span class="arrow">→</span>
+          <span class="node">ApplyChanges</span>
+          <span class="arrow">→</span>
+          <span class="node">ScheduleFollowup</span>
+          <span class="arrow">→</span>
+          <span class="node">Respond</span>
+        </div>
+      </div>
+
+      <h3>MVP 支持的意图</h3>
+      <ul>
+        <li><code>create_goal</code></li>
+        <li><code>create_task</code></li>
+        <li><code>create_reminder</code></li>
+        <li><code>summarize_content</code></li>
+        <li><code>draft_content</code></li>
+        <li><code>search_information</code></li>
+        <li><code>update_task_status</code></li>
+        <li><code>daily_review</code></li>
+        <li><code>unknown</code></li>
+      </ul>
+
+      <h3>需要追问的情况</h3>
+      <ul>
+        <li>用户表达了紧急或截止时间，但没有给出具体时间。</li>
+        <li>执行所需的细节缺失。</li>
+        <li>请求依赖外部信息。</li>
+        <li>动作敏感或对外可见。</li>
+        <li>生成的计划会创建多个任务或提醒，并且存在不确定假设。</li>
+      </ul>
+
+      <h3>不需要追问的情况</h3>
+      <ul>
+        <li>请求是明确时间的简单低风险提醒。</li>
+        <li>用户只是要草稿或摘要。</li>
+        <li>可以先创建低风险任务，之后再补充细节。</li>
+      </ul>
+    </section>
+
+    <section id="confirmation">
+      <h2>9. 确认机制</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Level 0：无需确认</h3>
+          <ul>
+            <li>保存普通笔记。</li>
+            <li>创建简单任务。</li>
+            <li>生成草稿。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Level 1：计划确认</h3>
+          <ul>
+            <li>把目标拆成多个任务。</li>
+            <li>创建多个提醒。</li>
+            <li>基于假设安排日程。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Level 2：执行确认</h3>
+          <ul>
+            <li>发送邮件或消息。</li>
+            <li>修改日历事件。</li>
+            <li>提交表单。</li>
+            <li>调用有副作用的外部服务。</li>
+          </ul>
+        </div>
+      </div>
+      <p>
+        MVP 应支持 Level 0 和 Level 1。Level 2 要先在数据模型和工具状态中表达出来，但真正的外部执行可以放到后续版本。
+      </p>
+    </section>
+
+    <section id="tools">
+      <h2>10. 工具运行时</h2>
+      <p>
+        工具必须有结构化输入和输出 schema。每一次工具调用都必须记录到 <code>ToolCall</code>。
+      </p>
+      <h3>MVP 工具</h3>
+      <ol>
+        <li>网页搜索。</li>
+        <li>草稿生成。</li>
+        <li>本地提醒或日历提醒。</li>
+      </ol>
+      <h3>工具行为规则</h3>
+      <ul>
+        <li>返回结构化结果和简短的人类可读摘要。</li>
+        <li>明确标记失败。</li>
+        <li>工具没有完成时，不能报告成功。</li>
+        <li>敏感动作返回 <code>requires_confirmation</code>。</li>
+      </ul>
+    </section>
+
+    <section id="dashboard">
+      <h2>11. 网页面板</h2>
+      <p>
+        面板不是营销站点，而是用于查看和修正助手状态的操作界面。
+      </p>
+      <ul>
+        <li><strong>Today：</strong>今日到期任务、过期任务、活跃提醒。</li>
+        <li><strong>Week：</strong>活跃目标和即将到来的截止时间。</li>
+        <li><strong>Task detail：</strong>状态、截止时间、关联提醒、来源对话。</li>
+        <li><strong>Memory：</strong>可编辑的偏好和规则。</li>
+        <li><strong>Activity：</strong>最近工具调用和助手动作记录。</li>
+      </ul>
+    </section>
+
+    <section id="scheduler">
+      <h2>12. 调度器</h2>
+      <p>APScheduler 负责时间驱动的动作：</p>
+      <ul>
+        <li>发送提醒。</li>
+        <li>生成每日总结。</li>
+        <li>后续生成每周复盘。</li>
+        <li>定期清理长期未完成的临时对话。</li>
+      </ul>
+      <div class="note">
+        调度任务应该调用内部应用服务或 API handler，不要复制一套 Agent 逻辑。
+      </div>
+    </section>
+
+    <section id="milestones">
+      <h2>13. MVP 里程碑</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>V0：个人任务助手</h3>
+          <ul>
+            <li>FastAPI 后端。</li>
+            <li>目标、任务、提醒、对话、消息、记忆、工具调用模型。</li>
+            <li>聊天式 API endpoint。</li>
+            <li>网页面板内聊天界面。</li>
+            <li>未来外部聊天入口的 adapter 接口。</li>
+            <li>基础网页面板。</li>
+            <li>简单提醒调度。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>V1：规划助手</h3>
+          <ul>
+            <li>意图分类。</li>
+            <li>实体抽取。</li>
+            <li>追问缺失信息。</li>
+            <li>目标拆解。</li>
+            <li>计划确认。</li>
+            <li>每日总结。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>V2：轻量执行助手</h3>
+          <ul>
+            <li>网页搜索工具。</li>
+            <li>草稿生成工具。</li>
+            <li>日历或本地提醒集成。</li>
+            <li>工具调用审计记录。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>V3：个人记忆助手</h3>
+          <ul>
+            <li>结构化偏好管理。</li>
+            <li>项目记忆。</li>
+            <li>复用历史任务模式。</li>
+            <li>每周复盘。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>V4：高级自动化</h3>
+          <ul>
+            <li>在工作流复杂度需要时迁移 LangGraph。</li>
+            <li>多步骤工具工作流。</li>
+            <li>确认后的外部执行。</li>
+            <li>可选的个人知识向量搜索。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="success">
+      <h2>14. 成功标准</h2>
+      <ul>
+        <li>用户连续一周每天使用。</li>
+        <li>用户每天创建或推进至少 3 个任务。</li>
+        <li>每日总结简短、有用、不吵。</li>
+        <li>提醒及时，并且容易忽略、完成或调整。</li>
+        <li>每个外部动作或工具动作都可审计。</li>
+        <li>工作流代码可以迁移到 LangGraph，而不需要重写 API handler、数据库模型或工具 schema。</li>
+      </ul>
+    </section>
+
+    <section id="risks">
+      <h2>15. 风险和缓解</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>主要风险</h3>
+          <ul>
+            <li>助手范围过宽，可靠性下降。</li>
+            <li>工作流逻辑泄漏到 API handler。</li>
+            <li>任务状态靠聊天历史推断，而不是结构化记录。</li>
+            <li>工具调用缺少 schema，后续难以复用。</li>
+            <li>产品变成工作流平台，而不是日常助手。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>缓解方式</h3>
+          <ul>
+            <li>MVP 聚焦任务和提醒闭环。</li>
+            <li>使用明确的 <code>AgentState</code>、节点函数和路由函数。</li>
+            <li>数据库作为任务和提醒的事实来源。</li>
+            <li>记录每一次工具调用。</li>
+            <li>慢慢增加工具，敏感动作必须确认。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      中文 HTML 根据同目录 Markdown spec 生成：
+      <code>2026-05-26-personal-daily-assistant-agent-design.md</code>
+    </footer>
+  </main>
+</body>
+</html>

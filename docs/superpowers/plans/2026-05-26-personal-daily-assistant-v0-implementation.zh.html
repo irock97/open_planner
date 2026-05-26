@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人日常助手 V0 实现计划</title>
+  <style>
+    :root {
+      --bg: #f7f7f4;
+      --panel: #ffffff;
+      --ink: #202124;
+      --muted: #646a73;
+      --line: #d9ddd7;
+      --accent: #166a5c;
+      --accent-soft: #e6f2ef;
+      --warn: #fff4dc;
+      --warn-line: #d19b2a;
+      --code-bg: #202124;
+      --code-ink: #f5f5f0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.72;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 26px;
+      margin-bottom: 28px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 5vw, 3.3rem);
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.55rem;
+      line-height: 1.3;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 24px 0 10px;
+      font-size: 1.12rem;
+      line-height: 1.35;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 10px 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", monospace;
+      font-size: 0.94em;
+    }
+
+    pre {
+      overflow-x: auto;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: 8px;
+      padding: 16px;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    ul,
+    ol {
+      padding-left: 24px;
+      margin-top: 8px;
+    }
+
+    li {
+      margin: 5px 0;
+    }
+
+    nav {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 32px;
+    }
+
+    nav h2 {
+      font-size: 1rem;
+      margin-top: 0;
+    }
+
+    nav ol {
+      columns: 2;
+      margin-bottom: 0;
+    }
+
+    section {
+      margin: 34px 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef0ec;
+      font-weight: 650;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      max-width: 820px;
+      font-size: 1.08rem;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      padding: 4px 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin: 16px 0;
+    }
+
+    .note {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+
+    .warning {
+      background: var(--warn);
+      border-left: 4px solid var(--warn-line);
+      border-radius: 6px;
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .card h3 {
+      margin-top: 0;
+    }
+
+    .task {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin: 18px 0;
+      padding: 18px 20px;
+    }
+
+    .task header {
+      border: 0;
+      margin: 0 0 12px;
+      padding: 0;
+    }
+
+    .task h3 {
+      margin: 0;
+      font-size: 1.22rem;
+    }
+
+    .step-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 8px;
+      padding-left: 0;
+      list-style: none;
+    }
+
+    .step-list li {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 11px;
+      margin: 0;
+      background: #fbfbf8;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      min-height: 26px;
+      padding: 3px 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.84rem;
+      margin-right: 6px;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 28px 16px 52px;
+      }
+
+      nav ol {
+        columns: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>个人日常助手 V0 实现计划</h1>
+      <p class="subtitle">
+        这是一份中文审察版 HTML，用于快速检查 V0 实施范围、任务拆分、文件结构、验证方式和风险边界。完整代码片段仍以原 Markdown 计划为准。
+      </p>
+      <div class="meta">
+        <span class="pill">计划日期：2026-05-26</span>
+        <span class="pill">阶段：V0 Foundation</span>
+        <span class="pill">后端：FastAPI + SQLModel</span>
+        <span class="pill">前端：Next.js + React</span>
+        <span class="pill">工作流：LangGraph-compatible</span>
+      </div>
+    </header>
+
+    <nav aria-label="目录">
+      <h2>目录</h2>
+      <ol>
+        <li><a href="#goal">目标和架构</a></li>
+        <li><a href="#scope">范围</a></li>
+        <li><a href="#structure">文件结构</a></li>
+        <li><a href="#boundaries">模块边界</a></li>
+        <li><a href="#tasks">任务拆分</a></li>
+        <li><a href="#verification">验证方式</a></li>
+        <li><a href="#review">自检结论</a></li>
+        <li><a href="#next">审察建议</a></li>
+      </ol>
+    </nav>
+
+    <section id="goal">
+      <h2>1. 目标和架构</h2>
+      <div class="panel">
+        <p>
+          <strong>目标：</strong>构建单用户个人日常助手的 V0 基础版本，包括 FastAPI 后端、SQLModel 持久化、LangGraph-compatible 工作流边界、提醒服务，以及带网页内聊天入口的 Next.js dashboard。
+        </p>
+        <p>
+          <strong>架构：</strong>采用小型 monorepo，分为 <code>backend/</code> 和 <code>frontend/</code>。FastAPI 负责所有业务逻辑、数据库写入、Agent 工作流、提醒和工具记录。Next.js 只负责页面、UI、客户端状态，并通过 HTTP 调用 FastAPI；不使用 Next.js API Routes 承载业务逻辑。
+        </p>
+        <p>
+          <strong>技术栈：</strong>Python 3.12、FastAPI、SQLModel、Pydantic、APScheduler、pytest、Next.js、React、TypeScript、Tailwind，以及 shadcn/ui 风格的组件原语。
+        </p>
+      </div>
+    </section>
+
+    <section id="scope">
+      <h2>2. 范围</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>V0 实现内容</h3>
+          <ul>
+            <li>后端项目脚手架。</li>
+            <li>目标、任务、提醒、对话、消息、记忆、工具调用的数据模型。</li>
+            <li>本地开发使用 SQLite 的数据库会话管理。</li>
+            <li>聊天式 API endpoint 和简单工作流实现。</li>
+            <li>网页面板内聊天 UI。</li>
+            <li>基础任务 dashboard。</li>
+            <li>简单提醒调度服务。</li>
+            <li>后端单元测试和 API 集成测试。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>V0 暂不实现</h3>
+          <ul>
+            <li>V1 的 LLM 目标拆解和规划。</li>
+            <li>V2 的网页搜索工具和真实外部工具调用。</li>
+            <li>Telegram、微信、飞书等外部聊天适配器。</li>
+            <li>LangGraph 真实迁移。</li>
+            <li>自动对外执行敏感动作。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note">
+        V0 的重点是搭好可扩展骨架，而不是一次性做完整 agent。后续 V1/V2 应在这个骨架上继续加规划、工具和外部入口。
+      </div>
+    </section>
+
+    <section id="structure">
+      <h2>3. 文件结构</h2>
+      <p>计划创建一个前后端分离但同仓管理的项目结构。</p>
+      <pre><code>backend/
+  pyproject.toml
+  README.md
+  app/
+    main.py
+    config.py
+    api/
+      routes_chat.py
+      routes_tasks.py
+      routes_activity.py
+      routes_memory.py
+    agent/
+      schemas.py
+      workflow.py
+      simple_workflow.py
+    db/
+      models.py
+      session.py
+      init_db.py
+    scheduler/
+      service.py
+    tasks/
+      service.py
+    memory/
+      service.py
+    tools/
+      schemas.py
+  tests/
+    conftest.py
+    test_models.py
+    test_task_service.py
+    test_simple_workflow.py
+    test_api_chat.py
+    test_scheduler_service.py
+
+frontend/
+  package.json
+  app/
+    globals.css
+    layout.tsx
+    page.tsx
+    tasks/page.tsx
+    memory/page.tsx
+    activity/page.tsx
+  components/
+    AppShell.tsx
+    ChatPanel.tsx
+    TaskList.tsx
+    StatusBadge.tsx
+  lib/
+    api.ts
+    types.ts
+
+docker-compose.yml
+.env.example</code></pre>
+    </section>
+
+    <section id="boundaries">
+      <h2>4. 模块边界</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>模块</th>
+            <th>职责</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>backend/app/api/*</code></td><td>只做请求/响应编排，不承载业务规则。</td></tr>
+          <tr><td><code>backend/app/agent/*</code></td><td>Agent 状态、协议、简单 V0 工作流。</td></tr>
+          <tr><td><code>backend/app/tasks/service.py</code></td><td>目标、任务、提醒的读写逻辑。</td></tr>
+          <tr><td><code>backend/app/db/models.py</code></td><td>SQLModel 持久化模型的事实来源。</td></tr>
+          <tr><td><code>backend/app/scheduler/service.py</code></td><td>到期提醒选择和状态转换。</td></tr>
+          <tr><td><code>frontend/lib/api.ts</code></td><td>所有 FastAPI 调用集中在这里。</td></tr>
+          <tr><td><code>frontend/components/*</code></td><td>展示组件和小型交互组件。</td></tr>
+          <tr><td><code>frontend/app/*</code></td><td>页面级组合和路由。</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="tasks">
+      <h2>5. 任务拆分</h2>
+
+      <article class="task">
+        <header>
+          <h3>Task 1：后端项目脚手架</h3>
+          <p><span class="badge">Backend</span><span class="badge">FastAPI</span><span class="badge">Scaffold</span></p>
+        </header>
+        <p>创建 Python 后端包、配置、FastAPI app shell、健康检查 endpoint、环境变量示例和后端 README。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/pyproject.toml</code></li>
+          <li><code>backend/app/config.py</code></li>
+          <li><code>backend/app/main.py</code></li>
+          <li><code>.env.example</code></li>
+          <li><code>backend/README.md</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>创建后端 package metadata。</li>
+          <li>添加后端配置类。</li>
+          <li>添加 FastAPI app shell。</li>
+          <li>添加 package marker 和环境变量示例。</li>
+          <li>添加后端 README。</li>
+          <li>验证 <code>/health</code> 返回 <code>{"status":"ok"}</code>。</li>
+          <li>提交：<code>chore: scaffold FastAPI backend</code>。</li>
+        </ol>
+        <pre><code>cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn app.main:app --port 8000
+curl http://localhost:8000/health</code></pre>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 2：数据库模型和会话管理</h3>
+          <p><span class="badge">SQLModel</span><span class="badge">Persistence</span><span class="badge">Tests</span></p>
+        </header>
+        <p>实现 Goal、Task、Reminder、Memory、Conversation、Message、ToolCall 七个核心模型，并添加数据库 session helper 和启动建表逻辑。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/app/db/models.py</code></li>
+          <li><code>backend/app/db/session.py</code></li>
+          <li><code>backend/app/db/init_db.py</code></li>
+          <li><code>backend/tests/test_models.py</code></li>
+          <li><code>backend/app/main.py</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>先写模型测试。</li>
+          <li>运行测试确认失败。</li>
+          <li>实现 SQLModel 模型。</li>
+          <li>添加数据库 session helper。</li>
+          <li>启动时自动创建表。</li>
+          <li>运行模型测试确认通过。</li>
+          <li>提交：<code>feat: add persistence models</code>。</li>
+        </ol>
+        <div class="note">
+          审察重点：任务、提醒、工具调用这些关键状态必须是结构化数据，不能依赖聊天历史推断。
+        </div>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 3：任务和提醒业务服务</h3>
+          <p><span class="badge">Service Layer</span><span class="badge">TDD</span></p>
+        </header>
+        <p>实现创建简单任务、创建目标及任务、列出今日任务、列出活跃目标、标记任务完成等核心服务函数。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/app/tasks/service.py</code></li>
+          <li><code>backend/tests/conftest.py</code></li>
+          <li><code>backend/tests/test_task_service.py</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>添加测试 session fixture。</li>
+          <li>编写 service 测试。</li>
+          <li>运行测试确认失败。</li>
+          <li>实现 task service。</li>
+          <li>运行 service 测试。</li>
+          <li>提交：<code>feat: add task service</code>。</li>
+        </ol>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 4：LangGraph-compatible 简单工作流</h3>
+          <p><span class="badge">AgentState</span><span class="badge">Workflow Boundary</span></p>
+        </header>
+        <p>建立 <code>AgentState</code>、<code>UserEvent</code>、<code>AgentWorkflow</code> 协议和 <code>SimpleAgentWorkflow</code>。V0 只实现简单任务创建和签证材料示例目标计划。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/app/agent/schemas.py</code></li>
+          <li><code>backend/app/agent/workflow.py</code></li>
+          <li><code>backend/app/agent/simple_workflow.py</code></li>
+          <li><code>backend/tests/test_simple_workflow.py</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>编写工作流测试。</li>
+          <li>运行测试确认失败。</li>
+          <li>添加工作流 schema。</li>
+          <li>添加工作流协议。</li>
+          <li>添加 simple workflow 实现。</li>
+          <li>运行工作流测试。</li>
+          <li>提交：<code>feat: add simple agent workflow</code>。</li>
+        </ol>
+        <div class="warning">
+          审察重点：这里故意不直接上 LangGraph，但接口要保持可迁移。API 层只能依赖 <code>AgentWorkflow</code> 这类边界，而不是依赖具体实现细节。
+        </div>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 5：聊天和任务 API</h3>
+          <p><span class="badge">API</span><span class="badge">Conversation</span><span class="badge">Task Read</span></p>
+        </header>
+        <p>添加 <code>/api/chat</code>、今日任务、活跃目标、完成任务、活动和记忆接口。聊天接口会创建 conversation/message，并调用 simple workflow。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/app/api/routes_chat.py</code></li>
+          <li><code>backend/app/api/routes_tasks.py</code></li>
+          <li><code>backend/app/api/routes_activity.py</code></li>
+          <li><code>backend/app/api/routes_memory.py</code></li>
+          <li><code>backend/app/main.py</code></li>
+          <li><code>backend/tests/test_api_chat.py</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>编写 API 测试。</li>
+          <li>运行 API 测试确认失败。</li>
+          <li>添加聊天 API route。</li>
+          <li>添加任务 API route。</li>
+          <li>添加 activity 和 memory route。</li>
+          <li>注册 routers。</li>
+          <li>运行 API 测试。</li>
+          <li>运行全部后端测试。</li>
+          <li>提交：<code>feat: add chat and task APIs</code>。</li>
+        </ol>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 6：提醒调度服务</h3>
+          <p><span class="badge">APScheduler</span><span class="badge">Reminder</span></p>
+        </header>
+        <p>实现到期提醒收集、标记 sent、APScheduler job 注册，以及 FastAPI 生命周期中的可选 scheduler 启停。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>backend/app/scheduler/service.py</code></li>
+          <li><code>backend/app/config.py</code></li>
+          <li><code>backend/app/main.py</code></li>
+          <li><code>backend/tests/test_scheduler_service.py</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>编写 scheduler 测试。</li>
+          <li>运行测试确认失败。</li>
+          <li>实现 scheduler service。</li>
+          <li>添加 scheduler 配置。</li>
+          <li>接入 FastAPI 生命周期。</li>
+          <li>运行 scheduler 测试。</li>
+          <li>运行全部后端测试。</li>
+          <li>提交：<code>feat: add reminder scheduler service</code>。</li>
+        </ol>
+        <pre><code>ASSISTANT_SCHEDULER_ENABLED=true</code></pre>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 7：前端项目脚手架</h3>
+          <p><span class="badge">Next.js</span><span class="badge">React</span><span class="badge">Tailwind</span></p>
+        </header>
+        <p>创建 Next.js 前端、TypeScript 配置、Tailwind 配置、全局样式、共享类型和 FastAPI client。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>frontend/package.json</code></li>
+          <li><code>frontend/next.config.mjs</code></li>
+          <li><code>frontend/tsconfig.json</code></li>
+          <li><code>frontend/tailwind.config.ts</code></li>
+          <li><code>frontend/app/globals.css</code></li>
+          <li><code>frontend/app/layout.tsx</code></li>
+          <li><code>frontend/lib/types.ts</code></li>
+          <li><code>frontend/lib/api.ts</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>创建 frontend package。</li>
+          <li>添加 Next 和 TypeScript 配置。</li>
+          <li>添加 Tailwind 配置和全局样式。</li>
+          <li>添加共享类型和 API client。</li>
+          <li>添加 root layout。</li>
+          <li>安装依赖并运行 typecheck。</li>
+          <li>提交：<code>chore: scaffold Next.js frontend</code>。</li>
+        </ol>
+        <pre><code>cd frontend
+npm install
+npm run typecheck</code></pre>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 8：Dashboard UI 和网页内聊天</h3>
+          <p><span class="badge">Dashboard</span><span class="badge">Chat UI</span></p>
+        </header>
+        <p>实现侧边栏、聊天面板、任务列表、状态 badge、今日页、任务页、记忆页、活动页。首页显示今日任务、活跃目标和聊天入口。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>frontend/components/AppShell.tsx</code></li>
+          <li><code>frontend/components/ChatPanel.tsx</code></li>
+          <li><code>frontend/components/TaskList.tsx</code></li>
+          <li><code>frontend/components/StatusBadge.tsx</code></li>
+          <li><code>frontend/app/page.tsx</code></li>
+          <li><code>frontend/app/tasks/page.tsx</code></li>
+          <li><code>frontend/app/memory/page.tsx</code></li>
+          <li><code>frontend/app/activity/page.tsx</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>添加状态 badge。</li>
+          <li>添加 app shell。</li>
+          <li>添加 task list。</li>
+          <li>添加 chat panel。</li>
+          <li>添加 dashboard pages。</li>
+          <li>运行前端 typecheck。</li>
+          <li>运行前端 build。</li>
+          <li>提交：<code>feat: add assistant dashboard</code>。</li>
+        </ol>
+        <div class="note">
+          审察重点：Next.js 只调用 FastAPI，不写业务 API Routes。页面要是操作面板，不是营销页。
+        </div>
+      </article>
+
+      <article class="task">
+        <header>
+          <h3>Task 9：本地开发编排和最终验证</h3>
+          <p><span class="badge">Docker Compose</span><span class="badge">Verification</span></p>
+        </header>
+        <p>添加 Docker Compose、本地运行说明、后端测试说明，并执行后端、前端、全栈手动验证。</p>
+        <h4>涉及文件</h4>
+        <ul>
+          <li><code>docker-compose.yml</code></li>
+          <li><code>README.md</code></li>
+          <li><code>backend/README.md</code></li>
+        </ul>
+        <h4>步骤</h4>
+        <ol class="step-list">
+          <li>添加 Docker Compose。</li>
+          <li>添加 root README。</li>
+          <li>更新 backend README。</li>
+          <li>运行后端验证。</li>
+          <li>运行前端验证。</li>
+          <li>手动运行全栈。</li>
+          <li>提交：<code>chore: add local dev orchestration</code>。</li>
+        </ol>
+        <pre><code>docker compose up
+open http://localhost:3000</code></pre>
+      </article>
+    </section>
+
+    <section id="verification">
+      <h2>6. 验证方式</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>层级</th>
+            <th>命令</th>
+            <th>预期结果</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>后端测试</td>
+            <td><code>cd backend && pytest -v</code></td>
+            <td>所有 pytest 测试通过。</td>
+          </tr>
+          <tr>
+            <td>后端 lint</td>
+            <td><code>cd backend && ruff check .</code></td>
+            <td>无 ruff 违规。</td>
+          </tr>
+          <tr>
+            <td>前端类型检查</td>
+            <td><code>cd frontend && npm run typecheck</code></td>
+            <td>TypeScript 退出码为 0。</td>
+          </tr>
+          <tr>
+            <td>前端构建</td>
+            <td><code>cd frontend && npm run build</code></td>
+            <td>Next.js production build 成功。</td>
+          </tr>
+          <tr>
+            <td>全栈手动验证</td>
+            <td><code>docker compose up</code></td>
+            <td>访问 <code>http://localhost:3000</code>，聊天和 dashboard 可用。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>手动验收用例</h3>
+      <ul>
+        <li>页面无运行时错误。</li>
+        <li>Dashboard 显示 Today、goals 和 chat panel。</li>
+        <li>发送 <code>提醒我给房东发消息</code>，返回 <code>已创建任务：提醒我给房东发消息</code>。</li>
+        <li>发送 <code>帮我周五前搞定签证材料</code>，返回需要确认的任务计划草案。</li>
+      </ul>
+    </section>
+
+    <section id="review">
+      <h2>7. 自检结论</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Spec 覆盖情况</h3>
+          <ul>
+            <li>产品边界：V0 只做任务和提醒闭环，不做外部执行。</li>
+            <li>Python 后端：FastAPI、SQLModel、APScheduler-compatible service boundary 已覆盖。</li>
+            <li>Next.js 前端：dashboard shell 和网页内聊天已覆盖。</li>
+            <li>LangGraph-compatible 工作流：通过 <code>AgentState</code>、<code>AgentWorkflow</code>、<code>SimpleAgentWorkflow</code> 覆盖。</li>
+            <li>数据模型：所有 MVP 实体均有 SQLModel 模型。</li>
+            <li>调度器：到期提醒收集服务已覆盖。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>明确不在 V0 的内容</h3>
+          <ul>
+            <li>真实工具运行时只保留 <code>ToolCall</code> 模型，具体工具放到 V2。</li>
+            <li>外部聊天适配器只保留接口方向，不实现 Telegram、微信、飞书连接。</li>
+            <li>LangGraph 只保留迁移边界，不直接接入。</li>
+            <li>每日总结、复杂规划、LLM 拆解属于后续 V1/V2。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="next">
+      <h2>8. 审察建议</h2>
+      <div class="warning">
+        <strong>建议重点看三件事：</strong>
+        <ol>
+          <li>V0 范围是否足够小，是否确实能先跑起来。</li>
+          <li>FastAPI 与 Next.js 的边界是否清楚，是否避免双后端。</li>
+          <li>自写状态机是否足够 LangGraph-compatible，后续迁移是否可控。</li>
+        </ol>
+      </div>
+      <p>
+        如果这份审察版方向没问题，实际执行时仍以原 Markdown 计划中的完整代码块和逐步命令为准。
+      </p>
+    </section>
+
+    <footer>
+      来源 Markdown：
+      <code>docs/superpowers/plans/2026-05-26-personal-daily-assistant-v0-implementation.md</code>
+    </footer>
+  </main>
+</body>
+</html>
