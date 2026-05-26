@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.db.session import create_db_and_tables
 
 
 def create_app() -> FastAPI:
@@ -16,6 +17,10 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.on_event("startup")
+    def on_startup() -> None:
+        create_db_and_tables()
 
     @app.get("/health")
     def health() -> dict[str, str]:
