@@ -82,6 +82,18 @@ class Conversation(SQLModel, table=True):
     tool_calls: list["ToolCall"] = Relationship(back_populates="conversation")
 
 
+class HumanRequest(SQLModel, table=True):
+    id: str = Field(default_factory=new_id, primary_key=True)
+    conversation_id: str = Field(foreign_key="conversation.id")
+    kind: str
+    prompt: str
+    options: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    status: str = "pending"
+    response: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
 class Message(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     conversation_id: str = Field(foreign_key="conversation.id")
@@ -95,9 +107,15 @@ class Message(SQLModel, table=True):
 class ToolCall(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     conversation_id: str | None = Field(default=None, foreign_key="conversation.id")
+    human_request_id: str | None = Field(default=None, foreign_key="humanrequest.id")
     tool_name: str
+    action_name: str | None = None
+    risk_level: str | None = None
+    requires_confirmation: bool = False
+    policy_decision: str | None = None
     input: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     output_summary: str | None = None
+    error_message: str | None = None
     status: str = "pending"
     created_at: datetime = Field(default_factory=utc_now)
 

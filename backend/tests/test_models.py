@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from app.db.models import Goal, Memory, Reminder, Task, ToolCall
+from app.db.models import Goal, HumanRequest, Memory, Reminder, Task, ToolCall
 
 
 def test_goal_defaults_to_active():
@@ -34,3 +34,31 @@ def test_memory_accepts_structured_value():
 def test_tool_call_defaults_to_pending():
     tool_call = ToolCall(tool_name="draft_generation", input={"topic": "visa checklist"})
     assert tool_call.status == "pending"
+
+
+def test_human_request_defaults():
+    request = HumanRequest(
+        conversation_id="c1",
+        kind="confirm",
+        prompt="确认创建任务？",
+        options=[{"label": "确认", "value": "confirm"}],
+    )
+
+    assert request.status == "pending"
+    assert request.response is None
+    assert request.options[0]["value"] == "confirm"
+
+
+def test_tool_call_v1_audit_fields():
+    call = ToolCall(
+        conversation_id="c1",
+        tool_name="task_tool",
+        action_name="create_task",
+        risk_level="low_write",
+        requires_confirmation=False,
+        policy_decision="allow",
+        input={"title": "交房租"},
+    )
+
+    assert call.status == "pending"
+    assert call.policy_decision == "allow"
