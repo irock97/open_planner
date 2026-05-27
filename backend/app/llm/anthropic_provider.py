@@ -35,14 +35,7 @@ class AnthropicProvider:
             text=text,
             parsed=_parse_json(text) if request.response_schema is not None else None,
             raw=response.model_dump(),
-            usage=LLMUsage(
-                input_tokens=getattr(response.usage, "input_tokens", None),
-                output_tokens=getattr(response.usage, "output_tokens", None),
-                total_tokens=(
-                    (getattr(response.usage, "input_tokens", None) or 0)
-                    + (getattr(response.usage, "output_tokens", None) or 0)
-                ),
-            ),
+            usage=_normalize_usage(response.usage),
             finish_reason=response.stop_reason,
         )
 
@@ -66,3 +59,17 @@ def _parse_json(text: str) -> dict | None:
     except json.JSONDecodeError:
         return None
     return parsed if isinstance(parsed, dict) else None
+
+
+def _normalize_usage(usage: object | None) -> LLMUsage | None:
+    if usage is None:
+        return None
+    input_tokens = getattr(usage, "input_tokens", None)
+    output_tokens = getattr(usage, "output_tokens", None)
+    if input_tokens is None and output_tokens is None:
+        return None
+    return LLMUsage(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        total_tokens=(input_tokens or 0) + (output_tokens or 0),
+    )

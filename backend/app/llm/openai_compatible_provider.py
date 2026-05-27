@@ -24,7 +24,7 @@ class OpenAICompatibleProvider:
         if request.max_tokens is not None:
             kwargs["max_tokens"] = request.max_tokens
         if request.response_schema is not None:
-            kwargs["response_format"] = {"type": "json_object"}
+            kwargs["response_format"] = self._response_format(request.response_schema)
 
         response = self.client.chat.completions.create(**kwargs)
         text = response.choices[0].message.content or ""
@@ -35,6 +35,9 @@ class OpenAICompatibleProvider:
             usage=_normalize_usage(response.usage),
             finish_reason=response.choices[0].finish_reason,
         )
+
+    def _response_format(self, response_schema: dict) -> dict:
+        return {"type": "json_object"}
 
 
 def _parse_json(text: str) -> dict | None:

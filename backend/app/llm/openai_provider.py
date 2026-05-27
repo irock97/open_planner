@@ -13,3 +13,13 @@ class OpenAIProvider(OpenAICompatibleProvider):
 
     def __init__(self, api_key: str, model: str):
         super().__init__(api_key=api_key, base_url="https://api.openai.com/v1", model=model)
+
+    def _response_format(self, response_schema: dict) -> dict:
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "open_planner_response",
+                "schema": response_schema,
+                "strict": True,
+            },
+        }

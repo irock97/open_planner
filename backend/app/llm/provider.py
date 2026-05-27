@@ -8,4 +8,4 @@ class LLMProvider(Protocol):
     capabilities: LLMCapabilities
 
     def generate(self, request: LLMRequest) -> LLMResponse:
-        raise NotImplementedError
+        ...
