@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import update
 from sqlmodel import Session, select
 
 from app.db.models import HumanRequest, utc_now
@@ -61,10 +62,16 @@ def answer_human_request(
         session.add(request)
         session.commit()
         raise ValueError(f"Human request expired: {request_id}")
-    request.status = "answered"
-    request.response = response
-    request.updated_at = utc_now()
-    session.add(request)
+    statement = (
+        update(HumanRequest)
+        .where(HumanRequest.id == request_id)
+        .where(HumanRequest.status == "pending")
+        .values(status="answered", response=response, updated_at=utc_now())
+    )
+    result = session.execute(statement)
+    if result.rowcount != 1:
+        session.rollback()
+        raise ValueError(f"Human request is not pending: {request_id}")
     session.commit()
     session.refresh(request)
     return request

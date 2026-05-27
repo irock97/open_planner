@@ -45,6 +45,28 @@ def test_answer_human_request_once(session: Session):
         answer_human_request(session, request.id, {"confirmed": True})
 
 
+def test_answer_human_request_rejects_stale_session_duplicate(session: Session):
+    request = create_human_request(
+        session,
+        conversation_id="c1",
+        kind="confirm",
+        prompt="确认？",
+        options=[],
+    )
+    bind = session.get_bind()
+
+    with Session(bind) as stale_session, Session(bind) as fresh_session:
+        stale_request = stale_session.get(HumanRequest, request.id)
+        assert stale_request is not None
+        assert stale_request.status == "pending"
+
+        first = answer_human_request(fresh_session, request.id, {"confirmed": True})
+        assert first.response == {"confirmed": True}
+
+        with pytest.raises(ValueError, match="not pending"):
+            answer_human_request(stale_session, request.id, {"confirmed": False})
+
+
 def test_get_pending_expires_old_request(session: Session):
     request = HumanRequest(
         conversation_id="c1",
