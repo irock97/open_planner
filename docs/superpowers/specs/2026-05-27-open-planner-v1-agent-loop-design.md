@@ -180,7 +180,35 @@ The implementation should be split into explicit node functions:
    - Produces structured message blocks for the frontend.
    - Clearly states what was done, what needs confirmation, what failed, or what is unsupported.
 
+Node functions should be migration-friendly. They should accept state plus injected dependencies and return a state patch instead of mutating `AgentState` in place.
+
+```python
+# Avoid this shape because it hides side effects.
+def plan_steps(state: AgentState) -> None:
+    state.plan = ...
+
+# Prefer this shape because it maps cleanly to LangGraph state updates.
+def plan_steps(state: AgentState) -> dict:
+    return {"plan": ...}
+```
+
+The workflow orchestrator is responsible for merging patches into the current state and deciding the next node. This keeps routing decisions centralized and makes future LangGraph migration mostly a wiring change.
+
 The API layer should depend on `AgentWorkflow`, not a concrete implementation. A future LangGraph migration should be able to replace the workflow orchestrator while reusing node functions, providers, tools, policy, and persistence.
+
+### Agent Loop Routing Decisions
+
+The loop is not strictly linear after policy evaluation. The implementation must follow this decision table so API behavior, frontend behavior, and tests stay aligned.
+
+| Condition | Behavior | Next node |
+| --- | --- | --- |
+| All planned tool calls are auto-allowed and execute successfully | Execute all allowed calls and collect results | `observe_results` |
+| At least one tool call requires `confirm`, `clarify`, or `choose` | Create one `HumanRequest`, skip execution of the gated call, and stop the current turn | `respond` with `human_request` |
+| A planned tool call requires an unsupported or external capability | Record a rejected tool call, continue with other allowed independent calls | `observe_results` |
+| A tool execution fails | Mark that tool call failed, stop dependent steps, continue independent steps when safe | `observe_results` |
+| LLM output cannot be validated after one repair attempt | Do not execute tools; return an error block | `respond` |
+
+Only independent calls may continue after an unsupported or failed call. If the remaining call depends on the failed or rejected result, it must be skipped and represented in the response as blocked.
 
 ## Request Understanding Schema
 
@@ -510,6 +538,22 @@ Rules:
 - Confirming the same request twice must not execute actions twice.
 - Confirmation text must show concrete actions and affected resources.
 
+Frontend recovery flow:
+
+1. On page load or refresh, the frontend calls `GET /api/human-requests/pending`.
+2. If a pending request exists, the frontend renders the matching clarify, confirm, or choose card.
+3. The frontend does not need to reconstruct the full conversation history to recover the interaction.
+4. The user acts directly on the card.
+5. The frontend sends the answer to `POST /api/human-requests/{id}/answer`.
+6. The backend resumes the agent loop from persisted `HumanRequest`, `Conversation`, `Message`, and related tool records.
+
+Expiration:
+
+- V1 uses a 24-hour TTL for pending human requests.
+- Expiration is computed at query or answer time with `updated_at + TTL`.
+- V1 does not require a scheduler job just to expire human requests.
+- Expired requests return a clear status and cannot execute actions.
+
 ## Data Model Changes
 
 V1 reuses these existing models:
@@ -531,6 +575,7 @@ V1 extends `ToolCall` with:
 - `action_name`
 - `risk_level`
 - `requires_confirmation`
+- `policy_decision`
 - `error_message`
 - `human_request_id`
 
@@ -542,6 +587,21 @@ Existing fields remain useful:
 - `output_summary`
 - `status`
 - `created_at`
+
+`policy_decision` records the authoritative `PolicyGuard` result, not the LLM's suggested risk. Allowed values are:
+
+- `allow`
+- `clarify`
+- `choose`
+- `confirm`
+- `reject`
+
+Audit field conventions:
+
+- `input` stores JSON-serializable structured input.
+- `output_summary` stores a human-readable summary truncated to 2000 characters.
+- `error_message` stores a concise failure reason suitable for logs and debugging.
+- Raw provider responses should not be copied wholesale into `ToolCall`; keep them in provider-local debug logs only when needed.
 
 The database remains SQLite in development. V1 still uses `SQLModel.metadata.create_all()` and does not introduce Alembic. Formal migrations can be added after the model stabilizes.
 
@@ -577,10 +637,12 @@ Suggested response shape:
 ```python
 class ChatResponse(BaseModel):
     conversation_id: str
-    messages: list[AssistantMessageBlock]
+    messages: list[AssistantMessageBlock]  # Only blocks produced by this interaction.
     human_request: HumanRequestResponse | None
     changed_resources: list[Literal["tasks", "goals", "reminders", "memory"]]
 ```
+
+`messages` is an append-only delta for the current interaction, not the full conversation history. The frontend appends these blocks to its rendered chat transcript. It must not replace the entire transcript with this list, and the backend must not return older blocks in this field.
 
 Suggested message block shape:
 
@@ -600,6 +662,22 @@ class AssistantMessageBlock(BaseModel):
 ## Frontend Design
 
 The frontend renders structured assistant state and forwards user decisions. It must not reimplement policy.
+
+Allowed frontend responsibilities:
+
+- Page routing and layout.
+- Rendering assistant blocks.
+- Calling FastAPI endpoints.
+- Local chat transcript state.
+- Optimistic UI for pending send states.
+- Local cache invalidation and resource refresh based on `changed_resources`.
+
+Forbidden frontend responsibilities:
+
+- Deciding whether an action needs confirmation.
+- Executing business actions without the backend.
+- Reconstructing agent state from rendered text.
+- Interpreting LLM output directly.
 
 Chat UI supports these blocks:
 
@@ -695,6 +773,7 @@ LLM failure:
 
 - Return a clear model-unavailable block.
 - Do not execute tools.
+- For transient timeout or rate-limit errors, retry up to 3 times with exponential backoff.
 
 Invalid structured output:
 
@@ -706,6 +785,7 @@ Search failure:
 
 - If live information is required, say search failed.
 - If search was optional, continue only when a useful answer is still possible and state that live search was unavailable.
+- For transient timeout or rate-limit errors, retry up to 3 times with exponential backoff.
 
 Tool failure:
 
@@ -727,6 +807,13 @@ Human request safety:
 - Duplicate confirm clicks must not duplicate side effects.
 
 ## Testing Strategy
+
+Fixture conventions:
+
+- Backend tests use in-memory SQLite with `StaticPool`.
+- Workflow tests use scenario-level mock providers with explicit canned responses.
+- Search tests use `MockSearchProvider` unless testing the Tavily response mapper.
+- Tests should assert persisted `ToolCall`, `policy_decision`, and `HumanRequest` records where relevant.
 
 Provider tests:
 
@@ -879,6 +966,7 @@ V1 must keep migration cost low by preserving clear node boundaries.
 Do now:
 
 - Keep workflow node functions small.
+- Make node functions return state patches instead of mutating `AgentState` in place.
 - Inject providers, tools, and policy through constructors.
 - Keep routing decisions centralized in workflow code.
 - Keep API handlers dependent on `AgentWorkflow`.
@@ -940,4 +1028,3 @@ V1 is successful if:
 - Tool calls and human requests are auditable.
 - Refreshing the page does not lose pending confirmation state.
 - The workflow can later migrate to LangGraph without rewriting API, providers, tools, policy, or database models.
-
