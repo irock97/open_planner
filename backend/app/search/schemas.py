@@ -1,13 +1,13 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SearchRequest(BaseModel):
-    query: str
-    max_results: int = 5
+    query: str = Field(min_length=1)
+    max_results: int = Field(default=5, gt=0)
     topic: str | None = None
-    recency_days: int | None = None
+    recency_days: int | None = Field(default=None, ge=0)
 
 
 class SearchResult(BaseModel):

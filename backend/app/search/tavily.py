@@ -12,11 +12,21 @@ class TavilySearchProvider:
 
     def __init__(self, api_key: str, client: httpx.Client | None = None):
         self.api_key = api_key
+        self._owns_client = client is None
         self.client = client or httpx.Client(timeout=30.0)
+
+    def close(self) -> None:
+        if self._owns_client:
+            self.client.close()
+
+    def __enter__(self) -> "TavilySearchProvider":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
 
     def search(self, request: SearchRequest) -> SearchResponse:
         payload: dict[str, Any] = {
-            "api_key": self.api_key,
             "query": request.query,
             "max_results": request.max_results,
         }
@@ -25,7 +35,11 @@ class TavilySearchProvider:
         if request.recency_days is not None:
             payload["days"] = request.recency_days
 
-        response = self.client.post(self.endpoint, json=payload)
+        response = self.client.post(
+            self.endpoint,
+            json=payload,
+            headers={"Authorization": f"Bearer {self.api_key}"},
+        )
         response.raise_for_status()
         data = response.json()
 
@@ -46,4 +60,7 @@ class TavilySearchProvider:
     def _parse_published_at(self, value: str | None) -> datetime | None:
         if value is None:
             return None
-        return datetime.fromisoformat(value)
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None

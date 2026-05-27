@@ -10,4 +10,7 @@ class MockSearchProvider:
 
     def search(self, request: SearchRequest) -> SearchResponse:
         self.requests.append(request)
-        return SearchResponse(query=request.query, results=self.results)
+        return SearchResponse(
+            query=request.query,
+            results=[result.model_copy() for result in self.results],
+        )
