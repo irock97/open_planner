@@ -3,7 +3,6 @@ from sqlmodel import Session
 from app.agent.schemas import AgentState, UserEvent
 from app.tasks.service import create_goal_with_tasks, create_simple_task
 
-
 VISA_TASKS = [
     "确认签证类型和材料清单",
     "整理护照、照片、身份证明",

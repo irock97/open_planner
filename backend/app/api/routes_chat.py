@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -24,8 +24,11 @@ class ChatResponse(BaseModel):
     draft_plan: dict[str, Any] | None
 
 
+SessionDependency = Annotated[Session, Depends(get_session)]
+
+
 @router.post("", response_model=ChatResponse)
-def chat(request: ChatRequest, session: Session = Depends(get_session)) -> ChatResponse:
+def chat(request: ChatRequest, session: SessionDependency) -> ChatResponse:
     conversation = _get_or_create_conversation(session, request.conversation_id)
     session.add(Message(conversation_id=conversation.id, role="user", content=request.message))
     session.commit()

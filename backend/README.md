@@ -18,3 +18,9 @@ Health check:
 ```bash
 curl http://localhost:8000/health
 ```
+
+## Tests
+
+```bash
+pytest -v
+```
