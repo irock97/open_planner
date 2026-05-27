@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_name: str = "Personal Daily Assistant"
     database_url: str = "sqlite:///./assistant.db"
     cors_origins: str = "http://localhost:3000"
+    scheduler_enabled: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", env_prefix="ASSISTANT_", extra="ignore")
 
