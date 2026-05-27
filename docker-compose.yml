@@ -8,9 +8,9 @@ services:
     volumes:
       - .:/app
     environment:
-      ASSISTANT_DATABASE_URL: sqlite:///./assistant.db
-      ASSISTANT_CORS_ORIGINS: http://localhost:3000
-      ASSISTANT_SCHEDULER_ENABLED: "true"
+      DATABASE_URL: sqlite:///./assistant.db
+      CORS_ORIGINS: http://localhost:3000
+      SCHEDULER_ENABLED: "true"
 
   frontend:
     image: node:22-slim
