@@ -142,7 +142,14 @@ def test_openai_compatible_provider_uses_json_mode_without_schema_enforcement():
 def test_openai_provider_uses_json_schema_response_format():
     provider = OpenAIProvider(api_key="secret", model="gpt-4.1-mini")
     provider.client = FakeOpenAIClient(content='{"kind": "question"}')
-    schema = {"type": "object", "properties": {"kind": {"type": "string"}}}
+    schema = {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string"},
+            "optional": {"type": "string", "default": "x"},
+        },
+        "required": ["kind"],
+    }
 
     provider.generate(
         LLMRequest(
@@ -155,14 +162,18 @@ def test_openai_provider_uses_json_schema_response_format():
 
     kwargs = provider.client.chat.completions.kwargs
     assert kwargs["max_tokens"] == 200
+    strict_schema = kwargs["response_format"]["json_schema"]["schema"]
     assert kwargs["response_format"] == {
         "type": "json_schema",
         "json_schema": {
             "name": "open_planner_response",
-            "schema": schema,
+            "schema": strict_schema,
             "strict": True,
         },
     }
+    assert strict_schema["additionalProperties"] is False
+    assert set(strict_schema["required"]) == {"kind", "optional"}
+    assert "default" not in strict_schema["properties"]["optional"]
 
 
 def test_anthropic_provider_adds_json_instruction_and_normalizes_usage():

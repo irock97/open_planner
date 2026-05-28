@@ -26,6 +26,24 @@ def test_understand_request_returns_patch_from_mock_llm():
     assert llm.requests[0].purpose == "understand_request"
 
 
+def test_understand_request_uses_strict_response_schema():
+    llm = FakeLLMProvider(
+        parsed={
+            "user_goal": "交房租",
+            "request_kind": "task",
+            "needs_internal_action": True,
+        }
+    )
+    state = AgentState(conversation_id="c1", user_input="提醒我交房租")
+
+    understand_request(state, llm)
+
+    schema = llm.requests[0].response_schema
+    assert schema is not None
+    _assert_strict_objects(schema)
+    assert set(schema["required"]) == set(schema["properties"])
+
+
 def test_plan_steps_returns_planned_tool_calls():
     llm = FakeLLMProvider(
         parsed={
@@ -55,6 +73,20 @@ def test_plan_steps_returns_planned_tool_calls():
     assert patch["planned_tool_calls"][0]["tool_name"] == "task_tool"
     assert patch["planned_tool_calls"][0]["payload"] == {"title": "交房租"}
     assert llm.requests[0].purpose == "plan_steps"
+
+
+def test_plan_steps_uses_strict_response_schema_with_payload_fields():
+    llm = FakeLLMProvider(parsed={"planned_tool_calls": []})
+    state = AgentState(conversation_id="c1", user_input="提醒我交房租")
+
+    plan_steps(state, llm)
+
+    schema = llm.requests[0].response_schema
+    assert schema is not None
+    _assert_strict_objects(schema)
+    payload_schema = schema["properties"]["planned_tool_calls"]["items"]["properties"]["payload"]
+    assert "title" in payload_schema["properties"]
+    assert payload_schema["additionalProperties"] is False
 
 
 def test_node_functions_do_not_mutate_original_state():
@@ -103,3 +135,16 @@ def test_respond_returns_message_blocks():
     patch = respond(state)
 
     assert patch["message_blocks"] == [{"type": "text", "content": {"text": "已处理"}}]
+
+
+def _assert_strict_objects(schema):
+    if isinstance(schema, dict):
+        if schema.get("type") == "object" or "properties" in schema:
+            assert schema.get("additionalProperties") is False
+            assert set(schema.get("required", [])) == set(schema.get("properties", {}))
+            assert "default" not in schema
+        for value in schema.values():
+            _assert_strict_objects(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            _assert_strict_objects(item)

@@ -1,5 +1,6 @@
 from app.llm.openai_compatible_provider import OpenAICompatibleProvider
 from app.llm.schemas import LLMCapabilities
+from app.llm.strict_schema import to_strict_json_schema
 
 
 class OpenAIProvider(OpenAICompatibleProvider):
@@ -19,7 +20,7 @@ class OpenAIProvider(OpenAICompatibleProvider):
             "type": "json_schema",
             "json_schema": {
                 "name": "open_planner_response",
-                "schema": response_schema,
+                "schema": to_strict_json_schema(response_schema),
                 "strict": True,
             },
         }
