@@ -1,0 +1,103 @@
+from sqlmodel import Session
+
+from app.db.models import ToolCall
+from app.policy.guard import PolicyGuard
+from app.policy.schemas import PolicyDecision
+from app.tasks.service import create_simple_task
+from app.tools.schemas import PlannedToolCall, ToolResult
+
+HUMAN_DECISIONS = {"clarify", "choose", "confirm"}
+MAX_OUTPUT_SUMMARY_LENGTH = 2000
+
+
+class ToolExecutor:
+    def __init__(self, session: Session, policy_guard: PolicyGuard) -> None:
+        self.session = session
+        self.policy_guard = policy_guard
+
+    def execute(self, conversation_id: str | None, call: PlannedToolCall) -> ToolResult:
+        decision = self.policy_guard.evaluate(call)
+        tool_call = self._record_tool_call(
+            conversation_id=conversation_id,
+            call=call,
+            decision=decision,
+        )
+
+        if decision.decision == "allow":
+            return self._execute_allowed(call=call, tool_call=tool_call)
+
+        if decision.decision in HUMAN_DECISIONS:
+            return self._mark_requires_human(tool_call=tool_call, decision=decision)
+
+        return self._mark_rejected(tool_call=tool_call, decision=decision)
+
+    def _record_tool_call(
+        self,
+        conversation_id: str | None,
+        call: PlannedToolCall,
+        decision: PolicyDecision,
+    ) -> ToolCall:
+        tool_call = ToolCall(
+            conversation_id=conversation_id,
+            tool_name=call.tool_name,
+            action_name=call.action_name,
+            risk_level=call.risk_level,
+            requires_confirmation=decision.decision in HUMAN_DECISIONS,
+            policy_decision=decision.decision,
+            input=call.payload,
+        )
+        self.session.add(tool_call)
+        self.session.commit()
+        self.session.refresh(tool_call)
+        return tool_call
+
+    def _execute_allowed(self, call: PlannedToolCall, tool_call: ToolCall) -> ToolResult:
+        if call.tool_name == "task_tool" and call.action_name == "create_task":
+            task = create_simple_task(
+                session=self.session,
+                title=str(call.payload["title"]),
+                due_at=None,
+            )
+            summary = f"Created task: {task.title}"
+            self._mark_success(tool_call=tool_call, summary=summary)
+            return ToolResult(
+                status="success",
+                output={"task_id": task.id, "title": task.title},
+                summary=summary,
+                changed_resources=["tasks"],
+            )
+
+        message = "Tool action is not implemented"
+        self._mark_failed(tool_call=tool_call, message=message)
+        return ToolResult(status="failed", error_message=message)
+
+    def _mark_success(self, tool_call: ToolCall, summary: str) -> None:
+        tool_call.status = "success"
+        tool_call.output_summary = _truncate_summary(summary)
+        self.session.add(tool_call)
+        self.session.commit()
+
+    def _mark_failed(self, tool_call: ToolCall, message: str) -> None:
+        tool_call.status = "failed"
+        tool_call.error_message = message
+        self.session.add(tool_call)
+        self.session.commit()
+
+    def _mark_requires_human(
+        self,
+        tool_call: ToolCall,
+        decision: PolicyDecision,
+    ) -> ToolResult:
+        tool_call.status = "requires_confirmation"
+        tool_call.output_summary = _truncate_summary(decision.reason)
+        self.session.add(tool_call)
+        self.session.commit()
+        return ToolResult(status="requires_human", summary=decision.reason)
+
+    def _mark_rejected(self, tool_call: ToolCall, decision: PolicyDecision) -> ToolResult:
+        self._mark_failed(tool_call=tool_call, message=decision.reason)
+        return ToolResult(status="rejected", error_message=decision.reason)
+
+
+def _truncate_summary(summary: str) -> str:
+    return summary[:MAX_OUTPUT_SUMMARY_LENGTH]
