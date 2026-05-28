@@ -1,0 +1,114 @@
+from typing import Any
+
+from app.agent.schemas import AgentState, AssistantMessageBlock, RequestUnderstanding
+from app.llm.provider import LLMProvider
+from app.llm.schemas import LLMMessage, LLMRequest
+from app.search.provider import SearchProvider
+from app.search.schemas import SearchRequest
+from app.tools.schemas import PlannedToolCall
+
+
+def understand_request(state: AgentState, llm: LLMProvider) -> dict[str, Any]:
+    response = llm.generate(
+        LLMRequest(
+            purpose="understand_request",
+            messages=[
+                LLMMessage(
+                    role="system",
+                    content="Understand the user's request for a personal daily assistant.",
+                ),
+                LLMMessage(role="user", content=state.user_input),
+            ],
+            response_schema=RequestUnderstanding.model_json_schema(),
+        )
+    )
+    understanding = RequestUnderstanding.model_validate(response.parsed or {})
+    return {"understanding": understanding.model_dump()}
+
+
+def gather_context(
+    state: AgentState,
+    search_provider: SearchProvider | None = None,
+) -> dict[str, Any]:
+    context = dict(state.context)
+    understanding = state.understanding or {}
+
+    if understanding.get("needs_search") and search_provider is not None:
+        query = str(understanding.get("user_goal") or state.user_input)
+        search_response = search_provider.search(SearchRequest(query=query))
+        context["search"] = search_response.model_dump(mode="json")
+
+    return {"context": context}
+
+
+def plan_steps(state: AgentState, llm: LLMProvider) -> dict[str, Any]:
+    response = llm.generate(
+        LLMRequest(
+            purpose="plan_steps",
+            messages=[
+                LLMMessage(
+                    role="system",
+                    content="Plan tool calls for the personal daily assistant. Return JSON only.",
+                ),
+                LLMMessage(role="user", content=_state_summary(state)),
+            ],
+            response_schema={
+                "type": "object",
+                "properties": {
+                    "planned_tool_calls": {
+                        "type": "array",
+                        "items": PlannedToolCall.model_json_schema(),
+                    }
+                },
+                "required": ["planned_tool_calls"],
+            },
+        )
+    )
+    parsed = response.parsed or {}
+    raw_calls = parsed if isinstance(parsed, list) else parsed.get("planned_tool_calls", [])
+    planned_tool_calls = [
+        PlannedToolCall.model_validate(raw_call).model_dump() for raw_call in raw_calls
+    ]
+    return {"planned_tool_calls": planned_tool_calls}
+
+
+def respond(state: AgentState, llm: LLMProvider | None = None) -> dict[str, Any]:
+    if llm is not None:
+        response = llm.generate(
+            LLMRequest(
+                purpose="respond",
+                messages=[
+                    LLMMessage(
+                        role="system",
+                        content="Write a concise response for the personal daily assistant.",
+                    ),
+                    LLMMessage(role="user", content=_state_summary(state)),
+                ],
+            )
+        )
+        text = response.text or (response.parsed or {}).get("text", "")
+        return {"response": text, "message_blocks": [_text_block(text).model_dump()]}
+
+    if state.understanding and state.understanding.get("unsupported_reason"):
+        block = AssistantMessageBlock(
+            type="unsupported",
+            content={"reason": state.understanding["unsupported_reason"]},
+        )
+        return {"message_blocks": [block.model_dump()]}
+
+    if state.response:
+        return {"message_blocks": [_text_block(state.response).model_dump()]}
+
+    block = AssistantMessageBlock(
+        type="action_summary",
+        content={"planned_tool_calls": state.planned_tool_calls},
+    )
+    return {"message_blocks": [block.model_dump()]}
+
+
+def _state_summary(state: AgentState) -> str:
+    return state.model_dump_json()
+
+
+def _text_block(text: str) -> AssistantMessageBlock:
+    return AssistantMessageBlock(type="text", content={"text": text})
