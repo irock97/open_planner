@@ -81,6 +81,9 @@ def respond(state: AgentState, llm: LLMProvider | None = None) -> dict[str, Any]
         text = response.text or (response.parsed or {}).get("text", "")
         return {"response": text, "message_blocks": [_text_block(text).model_dump()]}
 
+    if state.message_blocks:
+        return {"message_blocks": list(state.message_blocks)}
+
     if state.understanding and state.understanding.get("unsupported_reason"):
         block = AssistantMessageBlock(
             type="unsupported",
