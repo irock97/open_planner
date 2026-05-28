@@ -5,10 +5,14 @@ from sqlmodel import Session
 from app.db.models import Reminder
 from app.tasks.service import (
     create_goal_with_tasks,
+    create_reminder,
     create_simple_task,
+    find_tasks_by_title,
     list_active_goals,
+    list_open_tasks,
     list_today_tasks,
     mark_task_done,
+    update_task,
 )
 
 
@@ -58,3 +62,48 @@ def test_due_reminder_can_be_created_with_task(session: Session):
     session.commit()
     session.refresh(reminder)
     assert reminder.status == "pending"
+
+
+def test_find_task_by_title_returns_unique_match(session: Session):
+    create_simple_task(session, title="Pay rent", due_at=None)
+    create_simple_task(session, title="Buy groceries", due_at=None)
+
+    tasks = find_tasks_by_title(session, "rent")
+
+    assert [task.title for task in tasks] == ["Pay rent"]
+
+
+def test_list_open_tasks_excludes_done_tasks(session: Session):
+    open_task = create_simple_task(session, title="Open task", due_at=None)
+    done_task = create_simple_task(session, title="Done task", due_at=None)
+    mark_task_done(session, done_task.id)
+
+    tasks = list_open_tasks(session)
+
+    assert [task.id for task in tasks] == [open_task.id]
+
+
+def test_update_task_due_at(session: Session):
+    due_at = datetime.now(UTC) + timedelta(days=1)
+    task = create_simple_task(session, title="Submit form", due_at=None)
+
+    updated = update_task(session, task.id, due_at=due_at)
+
+    assert updated.due_at is not None
+    assert updated.due_at.replace(tzinfo=UTC) == due_at
+
+
+def test_create_reminder_for_task(session: Session):
+    remind_at = datetime.now(UTC) + timedelta(hours=3)
+    task = create_simple_task(session, title="Call bank", due_at=None)
+
+    reminder = create_reminder(
+        session,
+        message="Call bank",
+        remind_at=remind_at,
+        task_id=task.id,
+    )
+
+    assert reminder.task_id == task.id
+    assert reminder.message == "Call bank"
+    assert reminder.remind_at.replace(tzinfo=UTC) == remind_at
