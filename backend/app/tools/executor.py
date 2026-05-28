@@ -24,7 +24,13 @@ class ToolExecutor:
         )
 
         if decision.decision == "allow":
-            return self._execute_allowed(call=call, tool_call=tool_call)
+            try:
+                return self._execute_allowed(call=call, tool_call=tool_call)
+            except Exception as exc:
+                self.session.rollback()
+                message = str(exc)
+                self._mark_failed(tool_call=tool_call, message=message)
+                return ToolResult(status="failed", error_message=message)
 
         if decision.decision in HUMAN_DECISIONS:
             return self._mark_requires_human(tool_call=tool_call, decision=decision)
@@ -53,9 +59,10 @@ class ToolExecutor:
 
     def _execute_allowed(self, call: PlannedToolCall, tool_call: ToolCall) -> ToolResult:
         if call.tool_name == "task_tool" and call.action_name == "create_task":
+            title = str(call.payload["title"]).strip()
             task = create_simple_task(
                 session=self.session,
-                title=str(call.payload["title"]),
+                title=title,
                 due_at=None,
             )
             summary = f"Created task: {task.title}"
@@ -95,7 +102,10 @@ class ToolExecutor:
         return ToolResult(status="requires_human", summary=decision.reason)
 
     def _mark_rejected(self, tool_call: ToolCall, decision: PolicyDecision) -> ToolResult:
-        self._mark_failed(tool_call=tool_call, message=decision.reason)
+        tool_call.status = "rejected"
+        tool_call.error_message = decision.reason
+        self.session.add(tool_call)
+        self.session.commit()
         return ToolResult(status="rejected", error_message=decision.reason)
 
 

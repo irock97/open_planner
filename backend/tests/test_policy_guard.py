@@ -42,3 +42,31 @@ def test_unsupported_file_tool_is_rejected():
     )
 
     assert decision.decision == "reject"
+
+
+def test_unknown_tool_action_is_rejected_even_if_marked_low_risk():
+    decision = PolicyGuard().evaluate(
+        PlannedToolCall(
+            tool_name="task_tool",
+            action_name="delete_everything",
+            payload={},
+            risk_level="read",
+            reason="model guessed",
+        )
+    )
+
+    assert decision.decision == "reject"
+
+
+def test_create_task_requires_non_empty_string_title():
+    decision = PolicyGuard().evaluate(
+        PlannedToolCall(
+            tool_name="task_tool",
+            action_name="create_task",
+            payload={"title": ["交房租"]},
+            risk_level="low_write",
+            reason="bad payload",
+        )
+    )
+
+    assert decision.decision == "clarify"
