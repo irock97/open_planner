@@ -3,10 +3,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.api.routes_human_requests import HumanRequestAnswer, answer_request
-from app.db.models import HumanRequest
+from app.db.models import Conversation, Goal, HumanRequest, Memory, ToolCall
 
 
 def test_chat_returns_message_blocks(client: TestClient):
@@ -49,6 +49,128 @@ def test_human_request_answer_rejects_duplicate(client: TestClient):
     assert first.status_code == 200
     assert first.json()["status"] == "answered"
     assert second.status_code == 409
+
+
+def test_confirmed_goal_request_executes_once(session: Session):
+    conversation = Conversation(channel="web")
+    session.add(conversation)
+    session.commit()
+    request = HumanRequest(
+        conversation_id=conversation.id,
+        kind="confirm",
+        prompt="Action requires confirmation",
+        options=[],
+    )
+    session.add(request)
+    session.commit()
+    session.refresh(request)
+    tool_call = ToolCall(
+        conversation_id=conversation.id,
+        human_request_id=request.id,
+        tool_name="goal_tool",
+        action_name="create_goal",
+        risk_level="confirm_required",
+        requires_confirmation=True,
+        policy_decision="confirm",
+        input={"title": "帮我周五前准备签证材料"},
+        status="requires_confirmation",
+    )
+    session.add(tool_call)
+    session.commit()
+
+    first = answer_request(
+        request.id,
+        HumanRequestAnswer(response={"confirmed": True}),
+        session,
+    )
+
+    goals = session.exec(select(Goal)).all()
+    updated_tool_call = session.get(ToolCall, tool_call.id)
+    assert first.status == "answered"
+    assert len(goals) == 1
+    assert goals[0].title == "帮我周五前准备签证材料"
+    assert updated_tool_call is not None
+    assert updated_tool_call.status == "success"
+
+    with pytest.raises(HTTPException):
+        answer_request(
+            request.id,
+            HumanRequestAnswer(response={"confirmed": True}),
+            session,
+        )
+    assert len(session.exec(select(Goal)).all()) == 1
+
+
+def test_confirmed_memory_request_executes_once(session: Session):
+    conversation = Conversation(channel="web")
+    session.add(conversation)
+    session.commit()
+    request = HumanRequest(
+        conversation_id=conversation.id,
+        kind="confirm",
+        prompt="Saving memory requires confirmation",
+        options=[],
+    )
+    session.add(request)
+    session.commit()
+    session.refresh(request)
+    tool_call = ToolCall(
+        conversation_id=conversation.id,
+        human_request_id=request.id,
+        tool_name="memory_tool",
+        action_name="save_memory",
+        risk_level="confirm_required",
+        requires_confirmation=True,
+        policy_decision="confirm",
+        input={
+            "key": "preference.important_tasks_time",
+            "value": {"text": "我喜欢早上处理重要任务"},
+            "category": "preference",
+        },
+        status="requires_confirmation",
+    )
+    session.add(tool_call)
+    session.commit()
+
+    first = answer_request(
+        request.id,
+        HumanRequestAnswer(response={"confirmed": True}),
+        session,
+    )
+
+    memories = session.exec(select(Memory)).all()
+    updated_tool_call = session.get(ToolCall, tool_call.id)
+    assert first.status == "answered"
+    assert len(memories) == 1
+    assert memories[0].key == "preference.important_tasks_time"
+    assert memories[0].value == {"text": "我喜欢早上处理重要任务"}
+    assert updated_tool_call is not None
+    assert updated_tool_call.status == "success"
+
+    with pytest.raises(HTTPException):
+        answer_request(
+            request.id,
+            HumanRequestAnswer(response={"confirmed": True}),
+            session,
+        )
+    assert len(session.exec(select(Memory)).all()) == 1
+
+
+def test_memory_chat_creates_confirm_request(client: TestClient):
+    response = client.post("/api/chat", json={"message": "记住我喜欢早上处理重要任务"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["human_request"]["kind"] == "confirm"
+
+
+def test_file_edit_request_returns_unsupported_block(client: TestClient):
+    response = client.post("/api/chat", json={"message": "帮我修改这个文件"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["messages"][0]["type"] == "unsupported"
+    assert "不支持" in body["messages"][0]["content"]["reason"]
 
 
 def test_human_request_cancel_rejects_duplicate(client: TestClient):

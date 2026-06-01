@@ -2,11 +2,13 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from app.db.models import HumanRequest, utc_now
+from app.db.models import HumanRequest, ToolCall, utc_now
 from app.db.session import get_session
 from app.human.service import HUMAN_REQUEST_TTL, answer_human_request, get_pending_human_request
+from app.policy.guard import PolicyGuard
+from app.tools.executor import ToolExecutor
 
 router = APIRouter(prefix="/api/human-requests", tags=["human-requests"])
 SessionDependency = Annotated[Session, Depends(get_session)]
@@ -64,6 +66,7 @@ def answer_request(
         answered = answer_human_request(session, request_id, answer.response)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    _execute_confirmed_tool_call(session, answered)
     return _to_response(answered)
 
 
@@ -83,3 +86,13 @@ def _is_expired(request: HumanRequest) -> bool:
     if updated_at.tzinfo is None:
         updated_at = updated_at.replace(tzinfo=utc_now().tzinfo)
     return utc_now() - updated_at > HUMAN_REQUEST_TTL
+
+
+def _execute_confirmed_tool_call(session: Session, request: HumanRequest) -> None:
+    if request.kind != "confirm":
+        return
+    statement = select(ToolCall).where(ToolCall.human_request_id == request.id)
+    tool_call = session.exec(statement).first()
+    if tool_call is None:
+        return
+    ToolExecutor(session=session, policy_guard=PolicyGuard()).execute_confirmed_tool_call(tool_call)

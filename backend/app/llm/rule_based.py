@@ -28,21 +28,42 @@ def _last_user_message(request: LLMRequest) -> str:
 
 
 def _understand(text: str) -> dict:
-    needs_action = any(keyword in text for keyword in ["提醒", "准备", "搞定", "记住"])
+    is_file_edit = _is_file_edit(text)
+    needs_action = (
+        any(keyword in text for keyword in ["提醒", "准备", "搞定", "记住"]) or is_file_edit
+    )
+    if is_file_edit:
+        request_kind = "file_edit"
+        required_capabilities = ["files"]
+        unsupported_reason = "V1 当前不支持直接修改本地文件。我可以先帮你整理修改方案。"
+    else:
+        request_kind = "goal" if _is_goal_like(text) else "task" if needs_action else "chat"
+        required_capabilities = _required_capabilities(text, needs_action)
+        unsupported_reason = None
     return {
         "user_goal": text,
-        "request_kind": "goal" if _is_goal_like(text) else "task" if needs_action else "chat",
-        "required_capabilities": ["tasks"] if needs_action else [],
+        "request_kind": request_kind,
+        "required_capabilities": required_capabilities,
         "missing_information": [],
         "needs_search": False,
         "needs_internal_action": needs_action,
         "confidence": 0.8,
-        "unsupported_reason": None,
+        "unsupported_reason": unsupported_reason,
     }
 
 
 def _plan(state: dict) -> list[dict]:
     text = state.get("user_input", "")
+    if _is_file_edit(text):
+        return [
+            {
+                "tool_name": "file_tool",
+                "action_name": "edit_file",
+                "payload": {"path": ""},
+                "risk_level": "unsupported_or_external",
+                "reason": "file edits are unsupported in V1",
+            }
+        ]
     if _is_goal_like(text):
         return [
             {
@@ -51,6 +72,20 @@ def _plan(state: dict) -> list[dict]:
                 "payload": {"title": text},
                 "risk_level": "confirm_required",
                 "reason": "goal-like request requires confirmation",
+            }
+        ]
+    if "记住" in text:
+        return [
+            {
+                "tool_name": "memory_tool",
+                "action_name": "save_memory",
+                "payload": {
+                    "key": "preference.important_tasks_time",
+                    "value": {"text": _memory_text(text)},
+                    "category": "preference",
+                },
+                "risk_level": "confirm_required",
+                "reason": "memory writes require confirmation",
             }
         ]
     if "提醒" in text:
@@ -78,3 +113,22 @@ def _respond(state: dict) -> str:
 
 def _is_goal_like(text: str) -> bool:
     return any(keyword in text for keyword in ["准备", "搞定", "签证"])
+
+
+def _is_file_edit(text: str) -> bool:
+    return "修改" in text and "文件" in text
+
+
+def _required_capabilities(text: str, needs_action: bool) -> list[str]:
+    if "记住" in text:
+        return ["memory"]
+    if needs_action:
+        return ["tasks"]
+    return []
+
+
+def _memory_text(text: str) -> str:
+    stripped = text.strip()
+    if stripped.startswith("记住"):
+        return stripped.removeprefix("记住").strip()
+    return stripped

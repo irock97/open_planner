@@ -65,6 +65,13 @@ def plan_steps(state: AgentState, llm: LLMProvider) -> dict[str, Any]:
 
 
 def respond(state: AgentState, llm: LLMProvider | None = None) -> dict[str, Any]:
+    if state.understanding and state.understanding.get("unsupported_reason"):
+        block = AssistantMessageBlock(
+            type="unsupported",
+            content={"reason": state.understanding["unsupported_reason"]},
+        )
+        return {"message_blocks": [block.model_dump()]}
+
     if llm is not None:
         response = llm.generate(
             LLMRequest(
@@ -83,13 +90,6 @@ def respond(state: AgentState, llm: LLMProvider | None = None) -> dict[str, Any]
 
     if state.message_blocks:
         return {"message_blocks": list(state.message_blocks)}
-
-    if state.understanding and state.understanding.get("unsupported_reason"):
-        block = AssistantMessageBlock(
-            type="unsupported",
-            content={"reason": state.understanding["unsupported_reason"]},
-        )
-        return {"message_blocks": [block.model_dump()]}
 
     if state.response:
         return {"message_blocks": [_text_block(state.response).model_dump()]}
