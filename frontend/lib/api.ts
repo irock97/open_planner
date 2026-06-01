@@ -1,4 +1,4 @@
-import type { ChatResponse, GoalItem, TaskItem } from "./types";
+import type { ChatResponse, GoalItem, HumanRequest, TaskItem } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -24,6 +24,20 @@ export function sendChatMessage(message: string, conversationId?: string): Promi
     method: "POST",
     body: JSON.stringify({ message, conversation_id: conversationId })
   });
+}
+
+export function answerHumanRequest(
+  requestId: string,
+  response: Record<string, unknown>
+): Promise<HumanRequest> {
+  return request<HumanRequest>(`/api/human-requests/${requestId}/answer`, {
+    method: "POST",
+    body: JSON.stringify({ response })
+  });
+}
+
+export function fetchPendingHumanRequest(): Promise<HumanRequest | null> {
+  return request<HumanRequest | null>("/api/human-requests/pending");
 }
 
 export function fetchTodayTasks(): Promise<TaskItem[]> {
