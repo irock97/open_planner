@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_activity import router as activity_router
 from app.api.routes_chat import router as chat_router
+from app.api.routes_human_requests import router as human_requests_router
 from app.api.routes_memory import router as memory_router
 from app.api.routes_tasks import router as tasks_router
 from app.config import get_settings
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(chat_router)
+    app.include_router(human_requests_router)
     app.include_router(tasks_router)
     app.include_router(memory_router)
     app.include_router(activity_router)
